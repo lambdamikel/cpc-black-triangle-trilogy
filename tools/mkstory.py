@@ -85,7 +85,7 @@ PROLOG = [
       '{y}April 1990.{w} A photograph of the craft goes around the world. '
       'Twenty years later its maker says it was a model made of '
       'polystyrene.\n{r}A hoax?{w} Or was the confession the real cover-up?'),
-    S('tvshow', text=
+    S('tvshow', music='SIGHTING', text=
       '{y}1994.{w} German TV shows the documentary '
       '{y}"UFOs ... und es gibt sie doch!"{w} Then the experts talk. A '
       'famous TV professor smiles into the camera: {r}"Flying biscuit tins '

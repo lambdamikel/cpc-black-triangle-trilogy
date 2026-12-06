@@ -237,7 +237,49 @@ BOSS = {'unit': 5, 'voices': [
     'x/64',
 ]}
 
-TUNES = {'EUPEN': EUPEN, 'MCPC': MCPC, 'VICTORY': VICTORY, 'DOOM': DOOM, 'BOSS': BOSS}
+# SIGHTING: the 1994 documentary and the sightings after it. A slow, hypnotic
+# arpeggio (root, fifth, octave, third, fifth, ninth) with its echo, over a
+# drone; the chords move by thirds and half steps (E minor, C minor, G# minor,
+# F minor, C# minor, B major) so it never settles. On the second time round
+# a theremin floats over it instead of the echo.
+_NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b']
+
+
+def _nn(n):
+    """note number -> name (as note_num reads it)"""
+    return '%s%d' % (_NAMES[n % 12], n // 12 + 1)
+
+
+_S_CHORDS = [('e', 3), ('c', 3), ('e', 3), ('g#', 3), ('e', 3), ('f', 3), ('c#', 3), ('b', 4)]   # (root, third)
+
+
+def _s_arp():
+    out = []
+    for r, t in _S_CHORDS:
+        R = note_num(r + '3')
+        out += 2 * [_nn(R + k) for k in (0, 7, 12, 12 + t, 19, 26, 19, 12 + t)]
+    return out
+
+
+_S_ARP = _s_arp()                                    # 128 notes of 1 unit
+_S_BASS = ' '.join('%s/16' % _nn(note_num(r + '2')) for r, t in _S_CHORDS)
+_S_THER = ('i:theremin g:4 a:1 '
+           'b4/8 e5/8 '          # E minor
+           'd#5/12 d5/4 '        # C minor
+           'e5/8 g5/8 '          # E minor
+           'd#5/16 '             # G# minor
+           'b4/8 g4/8 '          # E minor
+           'g#4/8 c5/8 '         # F minor
+           'e5/12 g#4/4 '        # C# minor
+           'f#4/8 d#5/4 x/4')    # B major
+SIGHTING = {'unit': 6, 'voices': [
+    'i:drone ' + _S_BASS + ' ' + _S_BASS,
+    'i:pluck a:2 ' + ' '.join(n + '/1' for n in _S_ARP + _S_ARP),
+    'i:pluck a:7 x/3 ' + ' '.join(n + '/1' for n in _S_ARP[:-3]) + ' ' + _S_THER,
+]}
+
+TUNES = {'EUPEN': EUPEN, 'MCPC': MCPC, 'VICTORY': VICTORY, 'DOOM': DOOM, 'BOSS': BOSS,
+         'SIGHTING': SIGHTING}
 
 
 def tunes_asm(names):

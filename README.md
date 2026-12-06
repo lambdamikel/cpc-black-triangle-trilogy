@@ -39,7 +39,7 @@ LambdaMikel's
 
 | file | what |
 |---|---|
-| **[trilogy.dsk](https://github.com/lambdamikel/cpc-black-triangle-trilogy/releases/download/v1.0/trilogy.dsk)** | the campaign disc (release 1.0). The latest build is [dsk/trilogy.dsk](dsk/trilogy.dsk) |
+| **[trilogy.dsk](https://github.com/lambdamikel/cpc-black-triangle-trilogy/releases/download/v1.1/trilogy.dsk)** | the campaign disc (release 1.1). The latest build is [dsk/trilogy.dsk](dsk/trilogy.dsk) |
 
 Put it in drive A of a CPC 464 with a disc drive (DDI-1), a 664 or a 6128,
 or any CPC emulator, or a Gotek, and type
@@ -130,9 +130,9 @@ ends that stage, and you keep what you made of it.
   ordered dither and gradients in mode 0. The woman of the covers returns
   for the happy ending. The two Wrath screens are screenshots of the
   original, converted.
-* **The music** is our own: five tunes in `tools/tunes.py` (Eupen, the
-  MCPC, victory, doom and the last stand), played by a small driver in
-  `src/music.inc`.
+* **The music** is our own: six tunes in `tools/tunes.py` (Eupen, the
+  sightings' eerie arpeggio, the MCPC, victory, doom and the last stand),
+  played by a small driver in `src/music.inc`.
 * **The last stand** is code inside FINALE.DAT:
   * The MCPC's head, from *The Wrath of the MCPC*, is four pre-shifted
     sprites made of horizontal spans (`tools/mkboss.py`). A chain of 28
@@ -177,7 +177,7 @@ straight away, and previews of every story screen in `build/story/`.
 | `tools/mkstory.py` | the whole story: every screen's picture, layout, text, music and conditions. Writes the chapters' sources, `src/storytab.inc` and the previews |
 | `tools/art.py` | draws the story's pictures (`python3 tools/art.py out.png [names]` makes a preview sheet) |
 | `tools/pics.py` | the title picture, the portal and the two Wrath screens (`tools/wrath/`) |
-| `tools/tunes.py` | the five tunes and their instruments |
+| `tools/tunes.py` | the six tunes and their instruments |
 | `tools/mkboss.py` | the last stand's data: the head's pre-shifted span sprites (packed), the gun, the shots, the sparks, the line table |
 | `tools/mcpchead.txt` | the MCPC's head as polylines (from *The Wrath of the MCPC*) |
 | `tools/lz.py` | the packer, and the address at which a file can be unpacked in place |
