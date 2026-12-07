@@ -20,6 +20,7 @@
         ld (CB_MAGIC+2),hl
         xor a
         ld (CB_STAGE),a
+        ld (CB_SPEECH),a
         ifdef TESTFIN           ; a test disc: straight to the final fight
         ld a,ST_VERD+1
         ld (CB_STAGE),a
@@ -40,4 +41,4 @@
 stubsrc:
         org CB_STUB,$
         include "stub.inc"
-        assert $ <= #0100
+        assert $ <= CB_SPEECH

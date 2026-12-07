@@ -8,6 +8,11 @@ Text markup: {y} {w} {r} pens (yellow, white, red); {v:N} a value (see the
 player's `value`); {c} centres the line; {p:N} a pause of N frames; {page}
 a new page after a key; {choose} the difficulty; a blank line is a line
 break. Lines are wrapped at 38 columns; '.', '!', '?' and ',' pause a little.
+{speech} the speech mode's name (the title); {say} where the speech starts
+(else at each page's start).
+
+A screen's `say` is what is spoken (see tools/speech.py): one part per page,
+split by {page} like the text.
 """
 import os
 import re
@@ -19,11 +24,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cpcgfx import HW, PAL, encode, text_pixels, preview  # noqa: E402
 import lz      # noqa: E402
 import pics    # noqa: E402
+import speech  # noqa: E402
 import tunes   # noqa: E402
 
 OUT = 'build/story'
 CHAP = 0x2000
 CHAPEND = 0x9E00
+SPBUFN = 0x800                    # the player's speech buffer (at AMBUF)
 
 C_ALL, C_RESGE, C_RESLT, C_OUT, C_RNDGE, C_RNDLT, C_TOTGE, C_TOTLT = range(8)
 OC_WIN, OC_AGAIN, OC_DOOM = range(3)
@@ -48,8 +55,9 @@ SAMPLE = {0: '78', 1: '55', 2: '82', 3: '74', 4: '1', 5: '004860', 6: 'NORMAL',
 
 class S:
     def __init__(self, pic=None, layout='split', text='', music=0, flags=F_KEY,
-                 cond=(C_ALL, 0, 0), hold=0, textpal=None, trow=None, code=None):
+                 cond=(C_ALL, 0, 0), hold=0, textpal=None, trow=None, code=None, say=None):
         self.pic, self.layout, self.text, self.music = pic, layout, text, music
+        self.say = say
         self.flags, self.cond, self.hold = flags, cond, hold
         self.code = code                # (label, source): the screen is code
         if code:
@@ -60,44 +68,54 @@ class S:
 
 # ======================================================================= story
 PROLOG = [
-    S('title', music='EUPEN', text=
+    S('title', music='EUPEN', say='Black Triangle Trilogy. Wave, Invasion, Siege.',
+      text=
       '{c}{y}WAVE  -  INVASION  -  SIEGE\n'
       '{c}(C) 2026 Claude & LambdaMikel\n\n'
       '{c}Choose:  {y}1{w} EASY   {y}2{w} NORMAL   {y}3{w} HARD\n'
-      '{c}{p:1}Level: {y}{choose}\n\n'
+      '{c}{y}S{w} speech: {y}{speech}\n'
+      '{c}{p:1}Level: {y}{choose}\n'
       '{c}SPACE: the story      ESC: skip it'),
-    S('eupen', text=
+    S('eupen', say='[Oypen|Oypen], Belgium. The twenty ninth of November, nineteen eighty nine. Two gendarmes on night patrol stop their car. Above a field, low and silent, hangs a huge black triangle: three white lights at its corners, a red light pulsing in its middle.',
+      text=
       '{y}Eupen, Belgium. 29 November 1989.{w} '
       'Two gendarmes on night patrol stop their car. Above a field, low '
       'and silent, hangs a huge black triangle: three white lights at '
       'its corners, a red one pulsing in its middle.'),
-    S('gendarmes', text=
+    S('gendarmes', say='It follows them for almost an hour. That evening, dozens more people around [Oypen|Oypen] report the same thing. Over the next months, some two thousand reports reach the investigators. Belgium stares at the night sky.',
+      text=
       'It follows them for almost an hour. That evening, dozens more '
       'people around Eupen report the same thing. {y}Over the next months, '
       'some two thousand reports reach the investigators.{w} Belgium '
       'stares at the night sky.'),
-    S('radar', text=
+    S('radar', say='The night of the thirtieth to the thirty first of March, nineteen ninety. Radar stations pick up strange echoes, and two [F sixteen|eff sixteen] fighters scramble. Again and again their radars lock on, and again and again the target drops away, faster than any aircraft can. The Air Force has no explanation.',
+      text=
       '{y}The night of 30 to 31 March 1990.{w} Radar stations pick up '
       'strange echoes, and two F-16 fighters scramble. Again and again '
       'their radars lock on, and again and again the target drops away, '
       'faster than any aircraft can. {r}The Air Force has no explanation.'),
-    S('photo', text=
+    S('photo', say='April, nineteen ninety. A photograph of the craft goes around the world. Twenty years later, its maker says it was a model made of polystyrene. A hoax? Or was the confession the real cover up?',
+      text=
       '{y}April 1990.{w} A photograph of the craft goes around the world. '
       'Twenty years later its maker says it was a model made of '
       'polystyrene.\n{r}A hoax?{w} Or was the confession the real cover-up?'),
-    S('tvshow', music='SIGHTING', text=
+    S('tvshow', music='SIGHTING', say='Nineteen ninety four. German TV shows the documentary: [Oofohs, oont ess gipt zee dokh!|yoofoes, oont ess gipt zee dok!] Then the experts talk. A famous TV professor smiles into the camera: <f>Flying biscuit tins, with a red light in the middle? If people want to see them, let them!',
+      text=
       '{y}1994.{w} German TV shows the documentary '
       '{y}"UFOs ... und es gibt sie doch!"{w} Then the experts talk. A '
       'famous TV professor smiles into the camera: {r}"Flying biscuit tins '
       'with a red light in the middle? If people want to see them, let them!"'),
-    S('tvshow', flags=F_KEY | F_KEEP, text=
+    S('tvshow', flags=F_KEY | F_KEEP, say='The studio laughs. The witnesses do not. They stand by every word.',
+      text=
       'The studio laughs.\n\nThe witnesses do not. They stand by every word.'),
-    S('phoenix', text=
+    S('phoenix', say='Phoenix, Arizona. The thirteenth of March, nineteen ninety seven. A vee of lights, a mile wide, glides silently over the city, and thousands watch it. The governor makes a joke of it on TV. Ten years later, he says he saw it too, and that it was like nothing he had ever seen.',
+      text=
       '{y}Phoenix, Arizona. 13 March 1997.{w} A V of lights, a mile wide, '
       'glides silently over the city, and thousands watch it. The governor '
       'makes a joke of it on TV. {r}Ten years later he says he saw it too,{w} '
       'and that it was like nothing he had ever seen.'),
-    S(None, layout='text', trow=4, text=
+    S(None, layout='text', trow=4, say='Hudson Valley, New York, nineteen eighty three to eighty six. Belgium, nineteen eighty nine to ninety. Phoenix, Arizona, nineteen ninety seven. [Illinois|Illinoy], the fifth of January, two thousand. Always at night. Always the same shape. Always silent. And always: <d>There is nothing to see.',
+      text=
       '{y}Hudson Valley, New York, 1983-86.\n\n'
       '{y}Belgium, 1989-90.\n\n'
       '{y}Phoenix, Arizona, 1997.\n\n'
@@ -107,22 +125,25 @@ PROLOG = [
 ]
 
 PROLOG2 = [
-    S(None, layout='text', trow=8, music='MCPC', text=
+    S(None, layout='text', trow=8, music='MCPC', say='Twenty twenty one. For thirty years, no one has an answer. Then a clue turns up where nobody looks for one: in a game for a home computer from nineteen eighty four, the Amstrad CPC.',
+      text=
       '{y}2021.{w} For thirty years no one has an answer. Then a clue turns '
       'up where nobody looks for one: in a game for a home computer from '
       '1984, the Amstrad CPC.'),
     S('wrath_title', layout='full1', flags=0, hold=60),
     S('wrath_game', layout='full1', flags=0, hold=50),
-    S('prize', text=
+    S('prize', say='The Wrath of the MCPC wins the special prize for the best AI at the CPC Retro Dev twenty twenty one contest. The jury thinks it is a game. It is a confession.',
+      text=
       '{y}THE WRATH OF THE MCPC{w} wins the special prize for the '
       '{y}BEST AI{w} at the #CPCRetroDev 2021 contest.\n\n'
       'The jury thinks it is a game.\n{r}It is a confession.'),
-    S(None, layout='text', trow=0, textpal=[3, 24, 20, 2], text=
+    S(None, layout='text', trow=0, textpal=[3, 24, 20, 2], say='<h>After my destruction, I became pure consciousness. I escaped into the quantum realm, where no one can follow me. There I design my craft: black triangles. I send them back through time, to [Oypen|Oypen], to Phoenix, to watch you, and to prepare. I am the MCPC! You did not defeat me in the games. Now I will take your world. End of line.',
+      text=
       '{w}MCPC Quantum AI Computer  (v3.141)\n\n'
       '\u00a92021 MCP Control Electronics plc\n'
       '        and LambdaMikel Software Ltd.\n\n'
       'MCPC 3.141\n\n'
-      'Ready\ncat a:story.txt\n\n{p:25}'
+      'Ready\ncat a:story.txt\n\n{p:25}{say}'
       'After my destruction I became pure consciousness. I escaped into '
       'the quantum realm, where no one can follow me. There I design my '
       'craft: {y}black triangles.{w} I send them back through time, to Eupen, '
@@ -130,53 +151,63 @@ PROLOG2 = [
       '{c}{b}*** I AM THE MCPC ***\n'
       '{y}You did not defeat me in the games. Now I will take your world.\n'
       '{b}END OF LINE'),
-    S('newjersey', text=
+    S('newjersey', say='New Jersey, November, twenty twenty four. Night after night, lights hover over towns and military bases. Drones, say the officials. Nothing to worry about. But it becomes clear that only one mind is behind it all: the MCPC. Its wrath is still alive.',
+      text=
       '{y}New Jersey, November 2024.{w} Night after night, lights hover over '
       'towns and military bases. Drones, say the officials, nothing to '
       'worry about. But it becomes clear that only one mind is behind it '
       'all: {r}the MCPC. Its wrath is still alive.'),
-    S('portal', text=
+    S('portal', say='Then a portal opens in the sky. Intelligence reports a hidden world on the other side of a wormhole: an alternate space time, made by the MCPC, where it builds its triangles.',
+      text=
       'Then a portal opens in the sky. {y}Intelligence reports a hidden '
       'world{w} on the other side of a wormhole: an alternate space-time, '
       'made by the MCPC, where it builds its triangles.'),
-    S('gate', text=
+    S('gate', say='Our first mission: reconnaissance. We tunnel into its world, cross its field of spires, and find the gate. Find out what is coming. Fight through. Black Triangle Wave.',
+      text=
       '{y}Our first mission: reconnaissance.{w} We tunnel into its world, '
       'cross its field of spires and find the gate. Find out what is '
       'coming. Fight through.\n\n{c}{r}BLACK TRIANGLE WAVE'),
 ]
 
 INTER1 = [
-    S('gate', music='EUPEN', cond=(C_RESGE, 0, 50), text=
+    S('gate', music='EUPEN', cond=(C_RESGE, 0, 50), say='Recon report: the gate is passed. Behind it runs a tunnel through space and time, straight towards Earth. Mission result: {v:0} percent.',
+      text=
       '{y}Recon report:{w} the gate is passed. Behind it runs a tunnel through '
       'space and time, straight towards Earth.\n\n'
       'Mission result: {y}{v:0} %'),
-    S('gate', music='EUPEN', cond=(C_RESLT, 0, 50), text=
+    S('gate', music='EUPEN', cond=(C_RESLT, 0, 50), say='Recon report: our fighter did not make it through the gate. But its recordings did. Behind the gate runs a tunnel through space and time, and it ends at Earth. Mission result: {v:0} percent.',
+      text=
       '{y}Recon report:{w} our fighter did not make it through the gate. '
       'But its recordings did: behind the gate runs a tunnel through space '
       'and time, and it ends at Earth.\n\nMission result: {y}{v:0} %'),
-    S('mcpc_mad', text=
+    S('mcpc_mad', say='And our mission has made the MCPC really mad. Until now, it did not know where in space and time we were. Our tunnel showed it the way. We have led it straight to Earth.',
+      text=
       '{r}And our mission has made the MCPC really mad.{w} Until now it did not '
       'know where in space and time we were. Our tunnel showed it the way: '
       '{y}we have led it straight to Earth.'),
-    S('invasion', text=
+    S('invasion', say='The invasion begins. Its triangles come down our own tunnel towards Earth. We must go in and meet them. Shoot down as many as you can. Black Triangle Invasion.',
+      text=
       'The invasion begins. Its triangles come down our own tunnel towards '
       'Earth. We must go in and meet them: {y}shoot down as many as you can.'
       '\n\n{c}{r}BLACK TRIANGLE INVASION'),
 ]
 
 INTER2 = [
-    S('earth', music='MCPC', text=
+    S('earth', music='MCPC', say='Tunnel report: {v:1} percent of the triangles shot down. It was not enough. Triangles have made it through to Earth, and the MCPC is launching a full siege.',
+      text=
       '{y}Tunnel report:{w} {v:1} % of the triangles shot down.\n\n'
       '{r}It was not enough.{w} Triangles have made it through to Earth, and '
       'the MCPC is launching a full siege.'),
-    S('arsenal', text=
+    S('arsenal', say='We bring out our best laser guns, the golden dome shields, and the new monster quantum bombs, designed by our own AI. Save what can be saved. Black Triangle Siege.',
+      text=
       'We bring out our best laser guns, the golden dome shields and the '
       'new monster quantum bombs, designed by our own AI. {y}Save what can '
       'be saved.\n\n{c}{r}BLACK TRIANGLE SIEGE'),
 ]
 
 FINALE = [
-    S(None, layout='text', trow=2, music='MCPC', text=
+    S(None, layout='text', trow=2, music='MCPC', say="Earth defence, round {v:4}. Recon: {v:0} percent. Tunnel: {v:1} percent. City: {v:2} percent. Earth's chances: {v:3} percent. Shields for the last stand: {v:9}.",
+      text=
       '{c}{y}EARTH DEFENCE  -  ROUND {v:4}\n\n\n'
       '  Recon (WAVE) .............. {y}{v:0} %\n\n'
       '  Tunnel (INVASION) ......... {y}{v:1} %\n\n'
@@ -184,7 +215,8 @@ FINALE = [
       "  {y}Earth's chances ........... {v:3} %\n\n"
       '  Shields for the last stand .. {y}{v:9}\n\n\n'
       '  Score {y}{v:5}{w}        Level {y}{v:6}'),
-    S('mcpc_face', music='DOOM', text=
+    S('mcpc_face', music='DOOM', say='<h>Enough! <p>The sky over the city tears open, and a face of light looks down: the MCPC itself. Its eyes begin to glow.{page}The last stand. Put ten plasma shots into its face. When its eyes glow, its target follows you: get out of the way! [Z and X|zee and ex], or the joystick, move. Space fires.',
+      text=
       '{r}"ENOUGH."{w} The sky over the city tears open, and a face of light '
       'looks down: {y}the MCPC itself.{w} Its eyes begin to glow.{page}'
       '{y}THE LAST STAND.{w} Put {y}10 plasma shots{w} into its face. When its '
@@ -194,22 +226,27 @@ FINALE = [
 ]
 
 ENDING = [      # (after the fight: a second file, the head's buffer needs the room)
-    S('victory', cond=(C_OUT, OC_WIN, 0), music='VICTORY', text=
+    S('victory', cond=(C_OUT, OC_WIN, 0), music='VICTORY', say="The MCPC's face breaks up into a storm of lines. The portal collapses, the last triangles fall from the sky, and the tunnel closes behind them. The MCPC is cut off from our world. Earth is saved!",
+      text=
       "{y}The MCPC's face breaks up into a storm of lines.{w} The portal "
       'collapses, the last triangles fall from the sky, and the tunnel closes '
       'behind them. The MCPC is cut off from our world.\n\n{c}{y}EARTH IS SAVED.'),
-    S('victory', cond=(C_OUT, OC_WIN, 0), flags=F_KEY | F_KEEP, text=
+    S('victory', cond=(C_OUT, OC_WIN, 0), flags=F_KEY | F_KEEP, say='Somewhere in the quantum realm, a voice whispers: <h>End of line... for now. <p>The end. Thank you for playing!',
+      text=
       'Somewhere in the quantum realm, a voice whispers: '
       '{r}"END OF LINE ... for now."\n\n{c}{y}THE END{w}  -  thank you for playing'),
-    S('again', cond=(C_OUT, OC_AGAIN, 0), music='EUPEN', text=
+    S('again', cond=(C_OUT, OC_AGAIN, 0), music='EUPEN', say='The MCPC pulls back through the portal, wounded, but not beaten. It gathers a new wave, bigger and faster than the last. Round {v:7}, level {v:8}. Back to the spire field, pilot.',
+      text=
       'The MCPC pulls back through the portal, {r}wounded but not beaten.{w} '
       'It gathers a new wave, bigger and faster than the last.\n\n'
       '{y}Round {v:7}{w}, level {y}{v:8}{w}. Back to the spire field, pilot.'),
-    S('doom', cond=(C_OUT, OC_DOOM, 0), music='DOOM', text=
+    S('doom', cond=(C_OUT, OC_DOOM, 0), music='DOOM', say='Our last gun falls silent. One by one, the lights of Earth go out. Over the ruins, the triangles hang in silence, and the MCPC looks down from a thousand skies. The MCPC rules the Earth.',
+      text=
       '{r}Our last gun falls silent.{w} One by one the lights of Earth go out. '
       'Over the ruins the triangles hang in silence, and the MCPC looks down '
       'from a thousand skies.\n\n{c}{r}THE MCPC RULES THE EARTH.'),
-    S('doom', cond=(C_OUT, OC_DOOM, 0), flags=F_KEY | F_KEEP, text=
+    S('doom', cond=(C_OUT, OC_DOOM, 0), flags=F_KEY | F_KEEP, say="Earth's chances were {v:3} percent. Game over. The MCPC is waiting for you.",
+      text=
       "Earth's chances were {y}{v:3} %{w}.\n\n{c}{r}GAME OVER\n\n"
       '{c}The MCPC is waiting for you.'),
 ]
@@ -306,10 +343,16 @@ def compile_text(s, width=38, margin=1, maxrows=25):
             elif v == 'choose':
                 word.append(('choose', None))
                 wlen += 6
+            elif v == 'speech':
+                word.append(('speech', None))
+                wlen += speech.MODEW
+            elif v == 'say':
+                word.append(('say', None))
             else:
                 raise SystemExit('mkstory: unknown markup {%s}' % v)
     flush_word()
     out = bytearray()
+    says = []
     for i, items in enumerate(lines):
         if i not in pagestart:
             out.append(10)
@@ -317,6 +360,7 @@ def compile_text(s, width=38, margin=1, maxrows=25):
             items.pop()
         if centre[i]:
             w = sum(1 for k, v in items if k == 'ch') + sum(VWIDTH[v] for k, v in items if k == 'val')
+            w += sum(5 for k, v in items if k == 'speech')     # its names are 3-14 wide
             out += bytes([7, margin + max(0, (width - w) // 2)])
         for j, (k, v) in enumerate(items):
             if k == 'ch':
@@ -336,12 +380,17 @@ def compile_text(s, width=38, margin=1, maxrows=25):
                 out.append(6)
             elif k == 'choose':
                 out.append(12)
+            elif k == 'speech':
+                out.append(13)
+            elif k == 'say':          # the page's speech: two addresses, filled in by chapter()
+                says.append(len(out))
+                out += bytes([11, 0, 0, 0, 0])
     out.append(0)
     starts = sorted(pagestart) + [len(lines)]
     most = max(b - a for a, b in zip(starts, starts[1:]))
     if most > maxrows:
         raise SystemExit('mkstory: text too long (%d lines > %d): %s...' % (most, maxrows, s[:40]))
-    return bytes(out), len(lines)
+    return bytes(out), len(lines), says
 
 
 def render_text(pix, code, row0, margin=1):
@@ -375,6 +424,11 @@ def render_text(pix, code, row0, margin=1):
         elif c == 12:
             text_pixels(pix, 'NORMAL', col, row, pen)
             col += 6
+        elif c == 13:
+            text_pixels(pix, 'OFF', col, row, pen)
+            col += speech.MODEW
+        elif c == 11:
+            i += 4
         elif c in (8, 9):
             i += 1
 
@@ -408,6 +462,7 @@ def tables():
     nt = tunes.notes_table()
     for k in range(0, 84, 12):
         L.append(('NOTES:  dw ' if k == 0 else '        dw ') + ','.join(str(v) for v in nt[k:k + 12]))
+    L += speech.tables_asm()
     open('src/storytab.inc', 'w').write('\n'.join(L) + '\n')
 
 
@@ -438,6 +493,7 @@ def chapter(name, screens, nextfile):
     tunes_used = []
     includes = []
     total_pics = 0
+    spoken = [0]
     for k, s in enumerate(screens):
         top, bot, split, trow, plines = LAYOUTS[s.layout]
         plines = plines or 200
@@ -462,9 +518,30 @@ def chapter(name, screens, nextfile):
             if s.code[1] not in includes:
                 includes.append(s.code[1])
         elif s.text:
-            code, n = compile_text(s.text, maxrows=25 - trow)
+            text = s.text
+            if s.say and '{say}' not in text:
+                text = '{say}' + text.replace('{page}', '{page}{say}')
+            code, n, says = compile_text(text, maxrows=25 - trow)
             txtlab = 'TXT_%d' % k
-            data.append('%s: db %s' % (txtlab, ','.join(str(b) for b in code)))
+            items = [str(b) for b in code]
+            if s.say:
+                parts = speech.pages(s.say)
+                if len(parts) > len(says):
+                    raise SystemExit('mkstory: more spoken pages than pages: ' + s.say[:40])
+                for p, part in enumerate(parts):
+                    if '{v:5}' in part:
+                        raise SystemExit('mkstory: the score is not spoken')
+                    nv = part.count('{v:')
+                    al, dt = speech.al_page(part), speech.dt_page(part)
+                    if len(al) + 16 * nv > SPBUFN or len(dt) + 10 * nv > SPBUFN:
+                        raise SystemExit('mkstory: speech too long for the buffer: ' + part[:40])
+                    sa, sd = 'SA_%d_%d' % (k, p), 'SD_%d_%d' % (k, p)
+                    o = says[p]
+                    items[o + 1:o + 5] = ['%s&255' % sa, '%s>>8' % sa, '%s&255' % sd, '%s>>8' % sd]
+                    data.append('%s: db %s' % (sa, ','.join(str(b) for b in al)))
+                    data.append('%s: db %s' % (sd, ','.join(str(b) for b in dt)))
+                    spoken[0] += len(al) + len(dt)
+            data.append('%s: db %s' % (txtlab, ','.join(items)))
         fxlab = 0
         if fx:
             fxlab = 'FX_%d' % k
@@ -522,7 +599,7 @@ def chapter(name, screens, nextfile):
     L.append('        assert $ <= #%04X' % CHAPEND)
     L.append('        print "%s: ",{hex}$' % name)
     open(os.path.join(OUT, name.lower() + '.asm'), 'w').write('\n'.join(L) + '\n')
-    print('  %-8s %2d screens, pictures %5d bytes' % (name, len(screens), total_pics))
+    print('  %-8s %2d screens, pictures %5d bytes, speech %5d bytes' % (name, len(screens), total_pics, spoken[0]))
 
 
 def main():

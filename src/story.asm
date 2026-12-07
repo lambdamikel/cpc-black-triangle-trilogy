@@ -82,8 +82,10 @@ start:  call incampaign         ; (clears the stub's flag)
         ld hl,NM_FIN
 .f:     call fload
         call takeover
+        call spinit
         ld hl,CHAP
         call play
+        call spstop
         xor a
         ld (escok),a
         call mfade
@@ -200,6 +202,7 @@ fload:  ld b,(hl)
 ; black and blank), the file over the chapter, the machine taken over again
 nextfile:
         push hl
+        call spstop
         call mstop
         call cls
         di
@@ -292,7 +295,8 @@ isr:    push af
         ld a,c
         cp 4
         jr c,.p
-.out:   pop hl
+.out:   call spfeed
+        pop hl
         pop bc
         pop af
         ei
@@ -700,7 +704,8 @@ cond:   ld a,(hl)
         ret
 
 ; show: IX = the record: one screen
-show:   ld a,(ix+R_FLAGS)
+show:   call spstop
+        ld a,(ix+R_FLAGS)
         ld (sflags),a
         bit 1,a                 ; F_KEEP
         jr nz,.keep
@@ -804,7 +809,8 @@ jphl:   jp (hl)
 ; typetext: HL = text: characters 32-127, and
 ;   1-3 pen, 4 n pause n frames, 5 n a value, 6 a new page (after a key),
 ;   7 n column, 8 n frames per character, 9 n row, 10 new line,
-;   12 the difficulty (waits for 1, 2 or 3), 0 the end
+;   11 nn nn the page's speech (see speech.inc), 12 the difficulty (waits
+;   for 1, 2 or 3), 13 the speech mode's name, 0 the end
 typetext:
         ld a,(hl)
         inc hl
@@ -840,6 +846,7 @@ typetext:
         jr nz,.c7
         push hl
         call waitkey
+        call spstop
         call clrtext
         pop hl
         ld a,(trow0)
@@ -868,18 +875,33 @@ typetext:
         ld (trow),a
         jp typetext
 .c10:   cp 10
-        jr nz,.c12
+        jr nz,.c11
         ld a,MARGIN
         ld (tcol),a
         ld a,(trow)
         inc a
         ld (trow),a
         jp typetext
+.c11:   cp 11
+        jr nz,.c12
+        call spsay
+        jp typetext
 .c12:   cp 12
-        jp nz,typetext
+        jr nz,.c13
         push hl
         call choose
         pop hl
+        jp typetext
+.c13:   cp 13
+        jp nz,typetext
+        push hl
+        ld hl,(tcol)
+        ld (spnpos),hl
+        call spname
+        pop hl
+        ld a,(tcol)
+        add a,SPNAMEW
+        ld (tcol),a
         jp typetext
 .ch:    push hl
         call putc
@@ -898,6 +920,7 @@ typetext:
 choose: xor a
         ld (escok),a
 .l:     call frame
+        call spkey
         ld a,(KMAT+8)
         ld c,0
         rra
@@ -928,23 +951,27 @@ choose: xor a
 ;   0-2 a result, 3 the total, 4 the round, 5 the score, 6 the difficulty,
 ;   7 the next round, 8 the next difficulty, 9 the shields
 value:  ld de,vbuf
-        cp 3
-        jr nc,.v3
-        ld hl,CB_RES
-        add a,l
-        ld l,a
-        ld a,(hl)
-        jr .num
-.v3:    jr nz,.v4
-        ld a,(total)
-        jr .num
-.v4:    cp 4
-        jr nz,.v5
-        ld a,(CB_ROUND)
-        jr .num
-.v5:    cp 5
-        jr nz,.v6
-        ld hl,CB_SCORE
+        cp 5
+        jr z,.v5
+        call vget
+        jr nc,.num
+        ld hl,DNAMES            ; a difficulty: its name
+        or a
+        jr z,.n3
+        ld b,a
+.n2:    ld a,(hl)
+        inc hl
+        or a
+        jr nz,.n2
+        djnz .n2
+.n3:    ld a,(hl)
+        ld (de),a
+        or a
+        ret z
+        inc hl
+        inc de
+        jr .n3
+.v5:    ld hl,CB_SCORE
         ld b,3
 .s:     ld a,(hl)
         rrca
@@ -957,39 +984,6 @@ value:  ld de,vbuf
         inc hl
         djnz .s
         jr .end
-.v6:    cp 6
-        jr nz,.v7
-        ld a,(CB_DIFF)
-        jr .name
-.v7:    cp 7
-        jr nz,.v8
-        ld a,(CB_ROUND)
-        inc a
-        jr .num
-.v8:    cp 9
-        jr z,.v9
-        ld a,(CB_DIFF)
-        inc a
-.name:  cp 5
-        jr c,.n1
-        ld a,5
-.n1:    ld hl,DNAMES
-        or a
-        jr z,.n3
-        ld b,a
-.n2:    ld a,(hl)
-        inc hl
-        or a
-        jr nz,.n2
-        djnz .n2
-.n3:    ld a,(hl)
-        ld (de),a
-        inc hl
-        inc de
-        or a
-        jr nz,.n3
-        ret
-.v9:    ld a,(shields)
 .num:   ld c,0                  ; A as a number, no leading zeros
         ld b,100
         call .d
@@ -1024,6 +1018,42 @@ value:  ld de,vbuf
         add a,"0"
         ld (de),a
         inc de
+        ret
+
+; vget: A = which value (not the score): A = it; carry: a difficulty (0-5)
+vget:   cp 3
+        jr nc,.v3
+        ld hl,CB_RES
+        add a,l
+        ld l,a
+        ld a,(hl)
+        or a
+        ret
+.v3:    ld hl,total
+        jr z,.m                 ; 3
+        ld hl,CB_ROUND
+        cp 4
+        jr z,.m
+        cp 7
+        jr z,.r1
+        ld hl,shields
+        cp 9
+        jr z,.m
+        cp 6
+        ld a,(CB_DIFF)
+        jr z,.n
+        inc a                   ; 8: the next round's
+.n:     cp 5
+        jr c,.n1
+        ld a,5
+.n1:    scf
+        ret
+.r1:    ld a,(hl)
+        inc a
+        or a
+        ret
+.m:     ld a,(hl)
+        or a
         ret
 
 DNAMES: db "EASY",0,"NORMAL",0,"HARD",0,"VERY HARD",0,"BRUTAL",0,"HOPELESS",0
@@ -1156,6 +1186,7 @@ cls:    ld hl,SCREEN
         include "music.inc"
         include "unlz.inc"
         include "campaign.inc"
+        include "speech.inc"
 
 NM_PRO: db 10,"PROLOG.DAT"
 NM_I1:  db 10,"INTER1.DAT"

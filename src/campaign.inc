@@ -18,7 +18,8 @@ CB_ROUND equ CB+9               ; 1, 2, ...
 CB_RES  equ CB+10               ; the stages' results, 0-100: wave, invasion, siege
 CB_SCORE equ CB+13              ; the round's score, 3 bytes BCD, high first
 CB_NAME equ CB+16               ; the next file: length, then up to 15 characters
-CB_STUB equ CB+32               ; the stub, up to #00FF
+CB_STUB equ CB+32               ; the stub, up to #00FE
+CB_SPEECH equ #00FF             ; the story's speech (see the player's speech.inc)
 TRAMPA  equ #BF00               ; the trampoline (RAM, no ROM over it)
 
 ST_PRO  equ 0

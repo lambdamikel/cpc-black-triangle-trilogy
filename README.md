@@ -7,7 +7,8 @@
 </p>
 
 One disc, one campaign: WAVE, INVASION and SIEGE played in a row, joined by
-story screens with pictures, typed text and music. After SIEGE, the
+story screens with pictures, typed text and music, and the story can be
+spoken (an SSA-1, a DK'tronics or LambdaSpeak). After SIEGE, the
 MCPC itself comes for the last stand: its wire-frame head fires laser beams
 from its eyes, and you are the gun at the bottom. How well you did in the
 three games decides your chances, and the last stand decides how it ends:
@@ -53,11 +54,16 @@ In MAME:
 
     mame cpc464 -exp ddi1 -flop trilogy.dsk -autoboot_delay 3 -autoboot_command 'run"trilogy\n'
 
+With an Amstrad SSA-1 on the disc interface's expansion port (or
+`-exp:ddi1:exp dkspeech` for the DK'tronics), and S on the title:
+
+    mame cpc464 -exp ddi1 -exp:ddi1:exp ssa1 -flop trilogy.dsk -autoboot_delay 3 -autoboot_command 'run"trilogy\n'
+
 ## Screenshots
 
 | | |
 |---|---|
-| <img src="docs/title.png" alt="Title screen"><br>The title: 1, 2 or 3 picks the level, SPACE starts the story, ESC skips it | <img src="docs/eupen.png" alt="Eupen, 1989"><br>Eupen, Belgium, 29 November 1989: the first triangle |
+| <img src="docs/title.png" alt="Title screen"><br>The title: 1, 2 or 3 picks the level, S the speech, SPACE starts the story, ESC skips it | <img src="docs/eupen.png" alt="Eupen, 1989"><br>Eupen, Belgium, 29 November 1989: the first triangle |
 | <img src="docs/tvshow.png" alt="The TV round table"><br>1994: a German TV documentary, and the studio laughs | <img src="docs/wrath.png" alt="The Wrath of the MCPC"><br>2021: *The Wrath of the MCPC* |
 | <img src="docs/terminal.png" alt="The MCPC's terminal"><br>The MCPC tells its plan | <img src="docs/newjersey.png" alt="New Jersey 2024"><br>New Jersey, 2024: drones, they say |
 | <img src="docs/arsenal.png" alt="The city's guns"><br>Before SIEGE: the dome and the new guns | <img src="docs/report.png" alt="The report"><br>The report: each stage's result, the Earth's chances, the shields for the last stand |
@@ -105,6 +111,31 @@ screens: [docs/screens.png](docs/screens.png).
 The games each have their own controls (see their pages). In a game, ESC
 ends that stage, and you keep what you made of it.
 
+## Speech
+
+S on the title picks how the story is spoken, and says the title in it as a
+test. The choice holds for the whole campaign.
+
+| | |
+|---|---|
+| **OFF** | no speech (the start-up setting) |
+| **SSA-1** | the Amstrad SSA-1 speech synthesiser (SP0256-AL2) |
+| **DK'TRONICS** | the DK'tronics speech synthesiser (SP0256-AL2) |
+| **LAMBDA SP0256** | LambdaSpeak as an SSA-1: its own SP0256 |
+| **LAMBDA DECTALK** | LambdaSpeak's DECtalk, with voices: Paul tells the story, Harry is the MCPC, Frank the TV professor, Dennis the officials |
+
+The SSA-1 and the DK'tronics have no text-to-speech of their own: they speak
+allophones. So the story is turned into allophones when the disc is built,
+by the NRL letter-to-sound rules (Naval Research Laboratory, 1976) in
+LambdaSpeak 4's C version (`tools/nrl/`), with respellings for the words
+the rules get wrong. The player only feeds them to the chip, one whenever
+it asks for the next. The numbers in the reports are spoken from small
+tables of words. For DECtalk the player sends the text itself, a line at a
+time, with a voice byte in front of each.
+
+The speech starts with each page of text and stops at the next key, so
+wait for it before pressing SPACE.
+
 ## How it works (short)
 
 * **Chaining**: the files run one after another without a reset. The
@@ -123,7 +154,8 @@ ends that stage, and you keep what you made of it.
   * fades, ink effects (blinking lights, the radar's sweep, the turning
     portal), text typed out with colours and values filled in from the
     results;
-  * three-voice AY music.
+  * three-voice AY music;
+  * the speech (`src/speech.inc`): the interrupt feeds the synthesiser.
   The chapters (PROLOG, PROLOG2, INTER1, INTER2, FINALE, ENDING) are data
   files loaded at #2000.
 * **The pictures** are drawn in code by `tools/art.py`: polygons, ellipses,
@@ -144,7 +176,7 @@ ends that stage, and you keep what you made of it.
 ## Building
 
 Needs [RASM](https://github.com/EdouardBERGE/rasm),
-[iDSK](https://github.com/cpcsdk/idsk) and Python 3 with numpy and Pillow,
+[iDSK](https://github.com/cpcsdk/idsk), gcc (for the NRL rules) and Python 3 with numpy and Pillow,
 the `cpc464` ROM set (for the font), and the three games' repositories next
 to this one, each built once with its own `tools/build.sh` (the campaign
 takes their cover pictures from there):
@@ -174,7 +206,9 @@ straight away, and previews of every story screen in `build/story/`.
 
 | | |
 |---|---|
-| `tools/mkstory.py` | the whole story: every screen's picture, layout, text, music and conditions. Writes the chapters' sources, `src/storytab.inc` and the previews |
+| `tools/mkstory.py` | the whole story: every screen's picture, layout, text, spoken text, music and conditions. Writes the chapters' sources, `src/storytab.inc` and the previews |
+| `tools/speech.py` | the spoken story: allophones for the SP0256 (with the NRL rules) and DECtalk lines with voices (`python3 tools/speech.py "text"` shows what it makes of it) |
+| `tools/nrl/` | the NRL letter-to-sound rules, from LambdaSpeak 4 (GPL-3.0-or-later), compiled into `build/nrl.so` |
 | `tools/art.py` | draws the story's pictures (`python3 tools/art.py out.png [names]` makes a preview sheet) |
 | `tools/pics.py` | the title picture, the portal and the two Wrath screens (`tools/wrath/`) |
 | `tools/tunes.py` | the six tunes and their instruments |
