@@ -40,7 +40,7 @@ LambdaMikel's
 
 | file | what |
 |---|---|
-| **[trilogy.dsk](https://github.com/lambdamikel/cpc-black-triangle-trilogy/releases/download/v1.1/trilogy.dsk)** | the campaign disc (release 1.1). The latest build is [dsk/trilogy.dsk](dsk/trilogy.dsk) |
+| **[trilogy.dsk](https://github.com/lambdamikel/cpc-black-triangle-trilogy/releases/download/v1.2/trilogy.dsk)** | the campaign disc (release 1.2, with speech). The latest build is [dsk/trilogy.dsk](dsk/trilogy.dsk) |
 
 Put it in drive A of a CPC 464 with a disc drive (DDI-1), a 664 or a 6128,
 or any CPC emulator, or a Gotek, and type
