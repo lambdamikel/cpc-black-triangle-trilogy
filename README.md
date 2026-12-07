@@ -6,6 +6,11 @@
 <img src="docs/story.gif" width="80%" alt="The story screens: Eupen 1989, the radar, the photo, the TV round table, Phoenix, the MCPC, the prize, the terminal, New Jersey, the gate, the tunnel, Earth, the city's guns, the MCPC's face, the last stand and the endings">
 </p>
 
+<p align="center">
+<a href="https://youtu.be/Z_b5pHQb7N8"><img src="https://img.youtube.com/vi/Z_b5pHQb7N8/hqdefault.jpg" width="40%" alt="Video: The Black Triangle Trilogy - An AI Concept Game for the Amstrad CPC"></a>
+<br><b>Video:</b> <a href="https://youtu.be/Z_b5pHQb7N8">The Black Triangle Trilogy - An AI Concept Game for the Amstrad CPC</a> (YouTube)
+</p>
+
 One disc, one campaign: WAVE, INVASION and SIEGE played in a row, joined by
 story screens with pictures, typed text and music, and the story can be
 spoken (an SSA-1, a DK'tronics or LambdaSpeak). After SIEGE, the
